@@ -137,6 +137,7 @@ export default function HomePage() {
     useState<GeneratedLetter | null>(null);
   const [outputTab, setOutputTab] = useState<"citizen" | "officer">("citizen");
   const [editMode, setEditMode] = useState(false);
+  const [showManualForm, setShowManualForm] = useState(false);
   const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
   const [checkedDocs, setCheckedDocs] = useState<Record<number, boolean>>({});
   const [copied, setCopied] = useState(false);
@@ -425,6 +426,7 @@ export default function HomePage() {
       setGeneratedLetter(data);
       setCheckedDocs({});
       setEditMode(false);
+    setShowManualForm(false);
       saveDraftLocally(activeWorkflow, targetLang, fields, data);
     } catch (err) {
       setErrorMsg(
@@ -450,6 +452,7 @@ export default function HomePage() {
     setCheckedDocs({});
     setSignatureUrl(null);
     setEditMode(false);
+    setShowManualForm(false);
     setAudioData(null);
     setImageData(null);
     setErrorMsg("");
@@ -945,20 +948,29 @@ export default function HomePage() {
               </div>
             )}
 
-            {activeWorkflow !== "notice_explainer" && nextQuestion && (
+            {activeWorkflow !== "notice_explainer" && nextQuestion && !showManualForm && (
               <div className="rounded-2xl border-2 border-emerald-500 bg-emerald-50/70 p-4 sm:p-5 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wide text-emerald-800">
                     {copy.nextQuestion}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => handleSpeak(nextQuestion)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white text-xs font-semibold text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
-                  >
-                    <Volume2 className="w-3.5 h-3.5" />
-                    Listen
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSpeak(nextQuestion)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white text-xs font-semibold text-emerald-800 border border-emerald-200 hover:bg-emerald-100"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      Listen
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowManualForm(true)}
+                      className="text-xs font-semibold text-slate-600 hover:text-slate-900 underline"
+                    >
+                      Fill form instead
+                    </button>
+                  </div>
                 </div>
                 <p className="text-base font-semibold text-slate-900">
                   {nextQuestion}
@@ -990,11 +1002,40 @@ export default function HomePage() {
                     {copy.sendReply}
                   </button>
                 </div>
+
+                {activeDef && filledCount > 0 && (
+                  <div className="pt-2 flex flex-wrap gap-2">
+                    {activeDef.fields
+                      .filter((f) => Boolean(fields[f.key]?.trim()))
+                      .map((f) => (
+                        <span
+                          key={f.key}
+                          className="inline-flex items-center gap-1 text-xs bg-white border border-emerald-200 text-slate-700 px-2.5 py-1 rounded-full"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
+                          <strong>{f.label[lang]}:</strong> {fields[f.key]}
+                        </span>
+                      ))}
+                  </div>
+                )}
               </div>
             )}
 
-            {activeWorkflow !== "notice_explainer" && activeDef && (
+            {activeWorkflow !== "notice_explainer" &&
+              activeDef &&
+              (showManualForm || !nextQuestion) && (
               <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm space-y-5">
+                {nextQuestion && showManualForm && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setShowManualForm(false)}
+                      className="text-xs font-semibold text-emerald-700 hover:underline"
+                    >
+                      ← Back to guided Q&A
+                    </button>
+                  </div>
+                )}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   {activeDef.fields.map((f) => {
                     const isEmpty = f.required && !fields[f.key]?.trim();

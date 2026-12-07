@@ -117,7 +117,7 @@ Workflows & their required fields:
 
 Rules:
 - Extract any new field values from the user's text, voice audio, or uploaded image and merge mentally with currentFields (return only non-empty strings for known fields).
-- Respond in language "${lang}" (unless the user clearly spoke/wrote in another supported language and selected auto).
+- Respond STRICTLY in the selected UI language "${lang}" ("si" = Sinhala script, "ta" = Tamil script, "en" = English) for "transcriptionOrSummary" and "nextQuestion", even if the user typed in Singlish/Tanglish/English.
 - If any required fields for the detectedWorkflow are still missing, ask for ONLY ONE or TWO closely related missing items in a warm, simple, respectful question in "nextQuestion".
 - If all required fields are present (or it is notice_explainer), set "nextQuestion" to "".`;
 
