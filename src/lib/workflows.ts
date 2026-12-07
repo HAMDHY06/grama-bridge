@@ -4,6 +4,7 @@ export type WorkflowId =
   | "residence_character"
   | "samurdhi_welfare"
   | "ds_land_permit"
+  | "custom_public_office"
   | "notice_explainer";
 
 export interface WorkflowField {
@@ -264,6 +265,74 @@ export const WORKFLOWS: Record<WorkflowId, WorkflowDefinition> = {
         "காணி உறுதி மற்றும் நில அளவைப் படத்தின் சான்றுப்படுத்தப்பட்ட நகல்",
         "உள்ளூர் அலுவலரின் ஆரம்பப் பரிந்துரை (தேவையெனில்)",
         "மரம்/இடத்தின் 2–3 தெளிவான புகைப்படங்கள் (மரம் வெட்டு அனுமதிக்கு)",
+      ],
+    },
+  },
+  custom_public_office: {
+    id: "custom_public_office",
+    title: {
+      en: "Any Public Office / Ministry / Council",
+      si: "ඕනෑම රාජ්‍ය කාර්යාලයක් / අමාත්‍යාංශයක් / සභාවක්",
+      ta: "எந்தவொரு அரச அலுவலகம் / அமைச்சு / சபை",
+    },
+    shortDesc: {
+      en: "Draft an official letter to Motor Traffic, Passport Office, Municipal Council, or any Ministry.",
+      si: "මෝටර් රථ ප්‍රවාහන, විදේශ ගමන් බලපත්‍ර, නගර සභා හෝ ඕනෑම අමාත්‍යාංශයක් සඳහා ලිපිය.",
+      ta: "மோட்டார் போக்குவரத்து, கடவுச்சீட்டு, மாநகர சபை அல்லது எந்த அமைச்சுக்கும் கடிதம்.",
+    },
+    recipientTitle: {
+      en: "The Head of Department / Authorized Officer",
+      si: "දෙපාර්තමේන්තු ප්‍රධානී / බලයලත් නිලධාරීතුමා",
+      ta: "திணைக்களத் தலைவர் / அதிகாரமளிக்கப்பட்ட அலுவலர்",
+    },
+    fields: [
+      {
+        key: "fullName",
+        label: { en: "Full Name", si: "සම්පූර්ණ නම", ta: "முழுப் பெயர்" },
+        placeholder: "K. A. Nimal Perera",
+        required: true,
+      },
+      {
+        key: "nicNumber",
+        label: { en: "NIC Number", si: "ජාතික හැඳුනුම්පත් අංකය", ta: "தேசிய அடையாள அட்டை எண்" },
+        placeholder: "199512345678",
+        required: true,
+        isNic: true,
+      },
+      {
+        key: "address",
+        label: { en: "Your Address", si: "ඔබේ ලිපිනය", ta: "உங்கள் முகவரி" },
+        placeholder: "No. 42, Temple Road, Maharagama",
+        required: true,
+      },
+      {
+        key: "targetOffice",
+        label: { en: "Target Public Office / Council", si: "අදාළ රාජ්‍ය කාර්යාලය", ta: "தொடர்புடைய அரச அலுவலகம்" },
+        placeholder: "Department of Motor Traffic / Colombo Municipal Council",
+        required: true,
+      },
+      {
+        key: "purpose",
+        label: { en: "Request / Issue Summary", si: "ඉල්ලීම / ගැටලුව", ta: "கோரிக்கை / விபரம்" },
+        placeholder: "Street light repair / Driving license renewal inquiry",
+        required: true,
+      },
+    ],
+    checklist: {
+      en: [
+        "Original National Identity Card (NIC) + 1 photocopy",
+        "Any relevant reference number, receipt, or prior letter",
+        "Supporting photos or documents related to your request",
+      ],
+      si: [
+        "මුල් ජාතික හැඳුනුම්පත (NIC) සහ ඡායා පිටපතක්",
+        "අදාළ යොමු අංක, රිසිට්පත් හෝ පෙර ලිපි",
+        "ඔබේ ඉල්ලීමට අදාළ ඡායාරූප හෝ ලේඛන",
+      ],
+      ta: [
+        "அசல் தேசிய அடையாள அட்டை (NIC) மற்றும் 1 நகல்",
+        "தொடர்புடைய குறிப்பு எண், ரசீது அல்லது முந்தைய கடிதம்",
+        "உங்கள் கோரிக்கை தொடர்பான ஆவணங்கள் அல்லது புகைப்படங்கள்",
       ],
     },
   },

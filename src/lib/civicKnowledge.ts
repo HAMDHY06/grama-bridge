@@ -79,6 +79,29 @@ export const CIVIC_KNOWLEDGE: Record<WorkflowId, CivicGuidance> = {
     },
     helpline: "1919 (Government Information Center)",
   },
+  custom_public_office: {
+    officeToVisit: {
+      en: "The specific Ministry, Department, or Municipal/Urban Council",
+      si: "අදාළ අමාත්‍යාංශය, දෙපාර්තමේන්තුව හෝ නගර/ප්‍රාදේශීය සභාව",
+      ta: "குறிப்பிட்ட அமைச்சு, திணைக்களம் அல்லது மாநகர/நகர சபை",
+    },
+    publicDaysTip: {
+      en: "Most government departments accept public submissions Mon–Fri 8:30 AM – 3:30 PM.",
+      si: "බොහෝ රාජ්‍ය ආයතන සඳුදා–සිකුරාදා පෙ.ව. 8:30 – ප.ව. 3:30 අතර මහජන ඉල්ලීම් භාර ගනී.",
+      ta: "பெரும்பாலான அரச திணைக்களங்கள் திங்கள்–வெள்ளி காலை 8:30 – மாலை 3:30 வரை திறந்திருக்கும்.",
+    },
+    estimatedTurnaround: {
+      en: "3–14 working days depending on department",
+      si: "ආයතනය අනුව වැඩ කරන දින 3–14ක්",
+      ta: "திணைக்களத்தைப் பொறுத்து 3–14 வேலை நாட்கள்",
+    },
+    officialFee: {
+      en: "Varies by service (confirm at counter)",
+      si: "සේවාව අනුව වෙනස් වේ (කවුන්ටරයෙන් විමසන්න)",
+      ta: "சேவைக்கு ஏற்ப மாறுபடும் (கவுண்டரில் சரிபார்க்கவும்)",
+    },
+    helpline: "1919 (Government Information Center)",
+  },
   notice_explainer: {
     officeToVisit: {
       en: "Office named on your notice",

@@ -24,6 +24,7 @@ const INTAKE_SCHEMA = {
         "residence_character",
         "samurdhi_welfare",
         "ds_land_permit",
+        "custom_public_office",
         "notice_explainer",
       ],
     },
@@ -51,6 +52,7 @@ const INTAKE_SCHEMA = {
         requestCategory: { type: "string" },
         landLocationOrDeedNo: { type: "string" },
         reason: { type: "string" },
+        targetOffice: { type: "string" },
       },
     },
     noticeExplanation: {
@@ -110,7 +112,8 @@ Workflows & their required fields:
 1. residence_character: fullName, nicNumber, address, gnDivision, yearsAtAddress, purpose
 2. samurdhi_welfare: fullName, nicNumber, address, gnDivision, householdSize, monthlyIncomeOrSituation, appealReason
 3. ds_land_permit: fullName, nicNumber, address, gnDivision, requestCategory, landLocationOrDeedNo, reason
-4. notice_explainer: (Use when user uploads a photo of a government notice/form or asks what a letter means). Populate noticeExplanation in simple ${lang} language.
+4. custom_public_office: fullName, nicNumber, address, targetOffice, purpose (Use for Motor Traffic, Passport Office, Municipal/Urban Council, Ministries, or any other Sri Lankan public office)
+5. notice_explainer: (Use when user uploads a photo of a government notice/form or asks what a letter means). Populate noticeExplanation in simple ${lang} language.
 
 Rules:
 - Extract any new field values from the user's text, voice audio, or uploaded image and merge mentally with currentFields (return only non-empty strings for known fields).

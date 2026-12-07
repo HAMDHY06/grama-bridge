@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -8,10 +8,14 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Edit3,
+  ExternalLink,
   FileCheck2,
   FileText,
-  KeyRound,
+  History,
   Loader2,
+  MapPin,
+  MessageCircle,
   Mic,
   Printer,
   RotateCcw,
@@ -19,10 +23,13 @@ import {
   ShieldCheck,
   Sparkles,
   Square,
+  Trash2,
   UserCheck,
   Volume2,
 } from "lucide-react";
 import { GramaLogo } from "@/components/GramaLogo";
+import { SignaturePad } from "@/components/SignaturePad";
+import { DISTRICTS, SRI_LANKA_OFFICES } from "@/lib/officeDirectory";
 import {
   SupportedLang,
   UI_COPY,
@@ -79,6 +86,17 @@ interface GeneratedLetter {
   };
 }
 
+interface SavedDraft {
+  id: string;
+  savedAt: string;
+  workflowId: WorkflowId;
+  lang: SupportedLang;
+  fields: Record<string, string>;
+  letter: GeneratedLetter;
+}
+
+const DRAFTS_STORAGE_KEY = "grama_bridge_drafts_v1";
+
 const SAMPLE_PROMPTS: Record<SupportedLang, string> = {
   en: "I need a residence verification letter for opening a bank account from my Divisional Secretariat. My name is K. A. Nimal Perera, NIC 199512345678, living at No. 42 Temple Road Maharagama for 10 years, Maharagama Division.",
   si: "මට බැංකු ගිණුමක් අරින්න ප්‍රාදේශීය ලේකම් කාර්යාලයෙන් පදිංචි සහතිකයක් ගන්න ලියුමක් හදන්න. නම කේ. ඒ. නිමල් පෙරේරා, NIC 199512345678, ලිපිනය අංක 42 පන්සල පාර මහරගම, කොට්ඨාසය මහරගම, අවුරුදු 10ක් පදිංචියි.",
@@ -118,8 +136,19 @@ export default function HomePage() {
   const [generatedLetter, setGeneratedLetter] =
     useState<GeneratedLetter | null>(null);
   const [outputTab, setOutputTab] = useState<"citizen" | "officer">("citizen");
+  const [editMode, setEditMode] = useState(false);
+  const [signatureUrl, setSignatureUrl] = useState<string | null>(null);
+  const [checkedDocs, setCheckedDocs] = useState<Record<number, boolean>>({});
   const [copied, setCopied] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+
+  // Office Finder state
+  const [showOfficeFinder, setShowOfficeFinder] = useState(false);
+  const [selectedDistrict, setSelectedDistrict] = useState("Colombo");
+
+  // Local Drafts History state
+  const [drafts, setDrafts] = useState<SavedDraft[]>([]);
+  const [showDrafts, setShowDrafts] = useState(false);
 
   const [isRecording, setIsRecording] = useState(false);
   const [audioData, setAudioData] = useState<{
@@ -135,8 +164,6 @@ export default function HomePage() {
   const [loading, setLoading] = useState(false);
   const [generatingLetter, setGeneratingLetter] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
-  const [showKeyBox, setShowKeyBox] = useState(false);
-  const [apiKeyOverride, setApiKeyOverride] = useState("");
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -145,6 +172,49 @@ export default function HomePage() {
 
   const copy = UI_COPY[lang];
   const currentStep = generatedLetter ? 3 : activeWorkflow ? 2 : 1;
+
+  useEffect(() => {
+    queueMicrotask(() => {
+      try {
+        const raw = localStorage.getItem(DRAFTS_STORAGE_KEY);
+        if (raw) setDrafts(JSON.parse(raw) as SavedDraft[]);
+      } catch {
+        // ignore localStorage errors
+      }
+    });
+  }, []);
+
+  function saveDraftLocally(
+    wfId: WorkflowId,
+    targetLang: SupportedLang,
+    currentFields: Record<string, string>,
+    letter: GeneratedLetter
+  ) {
+    try {
+      const entry: SavedDraft = {
+        id: `${Date.now()}`,
+        savedAt: new Date().toLocaleString("en-LK"),
+        workflowId: wfId,
+        lang: targetLang,
+        fields: currentFields,
+        letter,
+      };
+      const updated = [entry, ...drafts].slice(0, 5);
+      setDrafts(updated);
+      localStorage.setItem(DRAFTS_STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // ignore
+    }
+  }
+
+  function clearAllDrafts() {
+    setDrafts([]);
+    try {
+      localStorage.removeItem(DRAFTS_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  }
 
   async function toggleRecording() {
     setErrorMsg("");
@@ -212,7 +282,6 @@ export default function HomePage() {
           imageMimeType: file.type || "image/jpeg",
           fields,
           lang,
-          apiKeyOverride: apiKeyOverride || undefined,
         }),
       });
       const data = await res.json();
@@ -234,10 +303,7 @@ export default function HomePage() {
       const res = await fetch("/api/tts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          text: textToRead,
-          apiKeyOverride: apiKeyOverride || undefined,
-        }),
+        body: JSON.stringify({ text: textToRead }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -285,6 +351,19 @@ export default function HomePage() {
     setTimeout(() => setCopied(false), 2000);
   }
 
+  function handleWhatsAppShare() {
+    if (!generatedLetter) return;
+    const checklistLines = (generatedLetter.checklist || [])
+      .map((item, i) => `${checkedDocs[i] ? "✅" : "⬜"} ${item}`)
+      .join("\n");
+    const msg = `*Grama-Bridge Checklist*\n*Request:* ${generatedLetter.letterSubject}\n*Office:* ${generatedLetter.civicGuidance?.officeToVisit || "Public Office"}\n\n*Documents to Bring:*\n${checklistLines}\n\n_Prepared with Grama-Bridge by Digital Demon Team_`;
+    window.open(
+      `https://wa.me/?text=${encodeURIComponent(msg)}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+  }
+
   async function runIntake(textPayload: string, isFollowUp = false) {
     setLoading(true);
     setErrorMsg("");
@@ -301,7 +380,6 @@ export default function HomePage() {
           lang,
           selectedWorkflow: activeWorkflow || selectedWorkflow,
           currentFields: fields,
-          apiKeyOverride: apiKeyOverride || undefined,
         }),
       });
 
@@ -324,8 +402,11 @@ export default function HomePage() {
     }
   }
 
-  async function handleGenerateLetter() {
+  async function handleGenerateLetter(overrideLang?: SupportedLang) {
     if (!activeWorkflow || activeWorkflow === "notice_explainer") return;
+    const targetLang = overrideLang || lang;
+    if (overrideLang) setLang(overrideLang);
+
     setGeneratingLetter(true);
     setErrorMsg("");
     try {
@@ -334,15 +415,17 @@ export default function HomePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           workflowId: activeWorkflow,
-          lang,
+          lang: targetLang,
           fields,
           hasCrossCheckMatch: crossCheck?.status === "matched",
-          apiKeyOverride: apiKeyOverride || undefined,
         }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to generate letter.");
       setGeneratedLetter(data);
+      setCheckedDocs({});
+      setEditMode(false);
+      saveDraftLocally(activeWorkflow, targetLang, fields, data);
     } catch (err) {
       setErrorMsg(
         err instanceof Error ? err.message : "Could not generate letter."
@@ -364,6 +447,9 @@ export default function HomePage() {
     setNoticeExplanation(null);
     setCrossCheck(null);
     setGeneratedLetter(null);
+    setCheckedDocs({});
+    setSignatureUrl(null);
+    setEditMode(false);
     setAudioData(null);
     setImageData(null);
     setErrorMsg("");
@@ -374,6 +460,20 @@ export default function HomePage() {
     ? activeDef.fields.filter((f) => Boolean(fields[f.key]?.trim())).length
     : 0;
   const totalCount = activeDef ? activeDef.fields.length : 0;
+
+  // Dynamic Readiness % combining backend score + interactive checked docs
+  const totalChecklist = generatedLetter?.checklist?.length || 0;
+  const tickedChecklist = Object.values(checkedDocs).filter(Boolean).length;
+  const checklistBonus =
+    totalChecklist > 0 ? Math.round((tickedChecklist / totalChecklist) * 15) : 0;
+  const liveReadinessScore = Math.min(
+    100,
+    (generatedLetter?.readiness?.score || 75) + checklistBonus
+  );
+
+  const matchingOffices = SRI_LANKA_OFFICES.filter(
+    (o) => o.district === selectedDistrict
+  );
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
@@ -401,7 +501,44 @@ export default function HomePage() {
             </div>
           </button>
 
-          <div className="flex items-center gap-2 ml-auto">
+          <div className="flex flex-wrap items-center gap-2 ml-auto">
+            <button
+              type="button"
+              onClick={() => {
+                setShowOfficeFinder((v) => !v);
+                setShowDrafts(false);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold min-h-[38px] ${
+                showOfficeFinder
+                  ? "border-emerald-600 bg-emerald-50 text-emerald-800"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <MapPin className="w-3.5 h-3.5 text-emerald-700" />
+              <span className="hidden sm:inline">Office Finder</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setShowDrafts((v) => !v);
+                setShowOfficeFinder(false);
+              }}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold min-h-[38px] ${
+                showDrafts
+                  ? "border-emerald-600 bg-emerald-50 text-emerald-800"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <History className="w-3.5 h-3.5 text-emerald-700" />
+              <span className="hidden sm:inline">Drafts</span>
+              {drafts.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-emerald-700 text-white text-[10px]">
+                  {drafts.length}
+                </span>
+              )}
+            </button>
+
             {/* Language Switcher */}
             <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs sm:text-sm font-medium">
               {(
@@ -415,7 +552,7 @@ export default function HomePage() {
                   key={code}
                   type="button"
                   onClick={() => setLang(code)}
-                  className={`px-2.5 sm:px-3 py-1.5 rounded-lg transition min-h-[36px] ${
+                  className={`px-2.5 sm:px-3 py-1 rounded-lg transition min-h-[32px] ${
                     lang === code
                       ? "bg-white text-emerald-800 shadow-sm font-semibold"
                       : "text-slate-600 hover:text-slate-900"
@@ -425,31 +562,109 @@ export default function HomePage() {
                 </button>
               ))}
             </div>
-
-            <button
-              type="button"
-              onClick={() => setShowKeyBox((v) => !v)}
-              title="API Key Settings"
-              className="p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-100 min-h-[40px] min-w-[40px] flex items-center justify-center"
-            >
-              <KeyRound className="w-4 h-4" />
-            </button>
           </div>
         </div>
 
-        {showKeyBox && (
-          <div className="max-w-5xl mx-auto px-4 pb-3">
-            <div className="flex flex-wrap items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm">
-              <span className="text-slate-600 font-medium">
-                Gemini API Key (optional):
-              </span>
-              <input
-                type="password"
-                value={apiKeyOverride}
-                onChange={(e) => setApiKeyOverride(e.target.value)}
-                placeholder="AIza... or AQ..."
-                className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-slate-900"
-              />
+        {/* Interactive Office Finder Drawer */}
+        {showOfficeFinder && (
+          <div className="max-w-5xl mx-auto px-4 pb-4">
+            <div className="rounded-2xl border border-emerald-200 bg-emerald-50/60 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                  <MapPin className="w-4 h-4 text-emerald-700" />
+                  Sri Lanka Public Office & Divisional Secretariat Finder
+                </div>
+                <select
+                  value={selectedDistrict}
+                  onChange={(e) => setSelectedDistrict(e.target.value)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800"
+                >
+                  {DISTRICTS.map((d) => (
+                    <option key={d} value={d}>
+                      {d} District
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {matchingOffices.map((o) => (
+                  <div
+                    key={o.id}
+                    className="rounded-xl bg-white border border-slate-200 p-3 flex items-start justify-between gap-2 text-xs"
+                  >
+                    <div>
+                      <div className="font-bold text-slate-900">{o.name}</div>
+                      <div className="text-slate-600 mt-0.5">{o.address}</div>
+                      <div className="text-emerald-700 font-medium mt-1">
+                        {o.hours}
+                      </div>
+                    </div>
+                    <a
+                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                        o.mapsQuery
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 text-white font-semibold shrink-0 hover:bg-slate-800"
+                    >
+                      Maps <ExternalLink className="w-3 h-3" />
+                    </a>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Saved Drafts Drawer */}
+        {showDrafts && (
+          <div className="max-w-5xl mx-auto px-4 pb-4">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-bold text-slate-900">
+                  Recent Browser Drafts (Saved Locally Only)
+                </span>
+                {drafts.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearAllDrafts}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:underline"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Clear All My Data
+                  </button>
+                )}
+              </div>
+              {drafts.length === 0 ? (
+                <p className="text-xs text-slate-500">
+                  No saved drafts yet. Generated letters are saved here
+                  automatically for quick reuse.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {drafts.map((d) => (
+                    <button
+                      key={d.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveWorkflow(d.workflowId);
+                        setLang(d.lang);
+                        setFields(d.fields);
+                        setGeneratedLetter(d.letter);
+                        setShowDrafts(false);
+                      }}
+                      className="text-left rounded-xl bg-white border border-slate-200 p-3 hover:border-emerald-500 transition text-xs"
+                    >
+                      <div className="font-bold text-slate-900 truncate">
+                        {d.letter.letterSubject}
+                      </div>
+                      <div className="text-slate-500 mt-0.5">
+                        {d.letter.senderName} ({d.letter.senderNicMasked}) ·{" "}
+                        {d.savedAt}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -470,7 +685,7 @@ export default function HomePage() {
                 </span>
                 <span className="inline-flex items-center gap-1.5 bg-white/15 px-2.5 py-1 rounded-full">
                   <FileCheck2 className="w-3.5 h-3.5" />
-                  AI Doc Cross-Check & Voice Readback
+                  AI Doc Cross-Check & Digital Signature
                 </span>
               </div>
             </div>
@@ -526,8 +741,8 @@ export default function HomePage() {
               {copy.step1}
             </h2>
 
-            {/* 4 Service Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {/* 5 Service Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {(Object.keys(WORKFLOWS) as WorkflowId[]).map((id) => {
                 const wf = WORKFLOWS[id];
                 const isSelected = selectedWorkflow === id;
@@ -538,16 +753,16 @@ export default function HomePage() {
                     onClick={() =>
                       setSelectedWorkflow(isSelected ? "auto" : id)
                     }
-                    className={`text-left p-4 rounded-2xl border-2 transition min-h-[84px] ${
+                    className={`text-left p-4 rounded-2xl border-2 transition min-h-[92px] ${
                       isSelected
                         ? "border-emerald-600 bg-emerald-50/80 shadow-sm"
                         : "border-slate-200 bg-white hover:border-emerald-300"
                     }`}
                   >
-                    <div className="font-bold text-slate-900 text-sm sm:text-base">
+                    <div className="font-bold text-slate-900 text-sm">
                       {wf.title[lang]}
                     </div>
-                    <div className="text-xs sm:text-sm text-slate-600 mt-1">
+                    <div className="text-xs text-slate-600 mt-1 leading-relaxed">
                       {wf.shortDesc[lang]}
                     </div>
                   </button>
@@ -879,7 +1094,7 @@ export default function HomePage() {
                   <button
                     type="button"
                     disabled={generatingLetter}
-                    onClick={handleGenerateLetter}
+                    onClick={() => handleGenerateLetter()}
                     className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl bg-emerald-700 text-white font-semibold hover:bg-emerald-800 disabled:opacity-60 min-h-[52px]"
                   >
                     {generatingLetter ? (
@@ -895,7 +1110,7 @@ export default function HomePage() {
           </section>
         )}
 
-        {/* STEP 3: DUAL OUTPUT + TTS + COPY + PRINT */}
+        {/* STEP 3: DUAL OUTPUT + INLINE EDIT + SIGNATURE + INTERACTIVE CHECKLIST + WHATSAPP */}
         {generatedLetter && (
           <section className="space-y-5">
             <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -926,7 +1141,20 @@ export default function HomePage() {
                 </button>
               </div>
 
-              <div className="grid grid-cols-3 sm:flex items-center gap-2">
+              <div className="grid grid-cols-2 sm:flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditMode((v) => !v)}
+                  className={`inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border text-xs sm:text-sm font-semibold min-h-[44px] ${
+                    editMode
+                      ? "border-emerald-600 bg-emerald-50 text-emerald-800"
+                      : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  <Edit3 className="w-4 h-4" />
+                  {editMode ? "Done Editing" : "Edit Text"}
+                </button>
+
                 <button
                   type="button"
                   onClick={handleCopyLetter}
@@ -966,7 +1194,37 @@ export default function HomePage() {
 
             {outputTab === "citizen" ? (
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                {/* Printable A4 Letter (Inline Editable) */}
                 <div className="lg:col-span-2 print-only-letter rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 shadow-sm space-y-5 text-slate-900 leading-relaxed">
+                  <div className="flex items-center justify-between no-print border-b border-slate-100 pb-3 text-xs">
+                    <span className="text-slate-500">
+                      Switch letter language:
+                    </span>
+                    <div className="flex gap-1.5">
+                      {(
+                        [
+                          ["en", "English"],
+                          ["si", "සිංහල"],
+                          ["ta", "தமிழ்"],
+                        ] as const
+                      ).map(([code, label]) => (
+                        <button
+                          key={code}
+                          type="button"
+                          disabled={generatingLetter}
+                          onClick={() => handleGenerateLetter(code)}
+                          className={`px-2.5 py-1 rounded-lg border font-semibold ${
+                            lang === code
+                              ? "border-emerald-600 bg-emerald-50 text-emerald-800"
+                              : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   <div className="text-sm space-y-0.5">
                     <div className="font-semibold">{generatedLetter.senderName}</div>
                     <div>{generatedLetter.senderAddress}</div>
@@ -982,52 +1240,135 @@ export default function HomePage() {
 
                   <div className="text-sm pt-2">{generatedLetter.salutation}</div>
 
-                  <div className="font-bold underline text-sm">
-                    {generatedLetter.letterSubject}
-                  </div>
+                  {editMode ? (
+                    <input
+                      type="text"
+                      value={generatedLetter.letterSubject}
+                      onChange={(e) =>
+                        setGeneratedLetter((p) =>
+                          p ? { ...p, letterSubject: e.target.value } : p
+                        )
+                      }
+                      className="w-full font-bold text-sm border border-emerald-400 rounded-lg px-2.5 py-1.5 bg-emerald-50/30"
+                    />
+                  ) : (
+                    <div className="font-bold underline text-sm">
+                      {generatedLetter.letterSubject}
+                    </div>
+                  )}
 
                   <div className="space-y-3 text-sm">
-                    {generatedLetter.bodyParagraphs?.map((para, idx) => (
-                      <p key={idx}>{para}</p>
-                    ))}
+                    {generatedLetter.bodyParagraphs?.map((para, idx) =>
+                      editMode ? (
+                        <textarea
+                          key={idx}
+                          rows={3}
+                          value={para}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setGeneratedLetter((p) => {
+                              if (!p) return p;
+                              const next = [...p.bodyParagraphs];
+                              next[idx] = val;
+                              return { ...p, bodyParagraphs: next };
+                            });
+                          }}
+                          className="w-full border border-emerald-400 rounded-lg p-2.5 text-sm bg-emerald-50/30"
+                        />
+                      ) : (
+                        <p key={idx}>{para}</p>
+                      )
+                    )}
                   </div>
 
-                  <div className="pt-6 text-sm space-y-6">
+                  <div className="pt-6 text-sm space-y-4">
                     <div>{generatedLetter.closing}</div>
                     <div>
-                      <div>_________________________</div>
+                      {signatureUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={signatureUrl}
+                          alt="Citizen Signature"
+                          className="h-14 object-contain mb-1"
+                        />
+                      ) : (
+                        <div className="pt-4">_________________________</div>
+                      )}
                       <div className="font-medium">{generatedLetter.senderName}</div>
                     </div>
                   </div>
                 </div>
 
+                {/* Interactive Right Sidebar */}
                 <aside className="no-print space-y-4">
+                  {/* Signature Pad */}
+                  <SignaturePad onChange={setSignatureUrl} />
+
+                  {/* Interactive Pre-Visit Checklist */}
                   <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm space-y-3">
-                    <h3 className="font-bold text-slate-900">
-                      {copy.checklistTitle}
-                    </h3>
+                    <div className="flex items-center justify-between">
+                      <h3 className="font-bold text-slate-900">
+                        {copy.checklistTitle}
+                      </h3>
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                        {tickedChecklist}/{totalChecklist}
+                      </span>
+                    </div>
                     <ul className="space-y-2.5 text-sm text-slate-700">
                       {generatedLetter.checklist?.map((item, idx) => (
-                        <li key={idx} className="flex items-start gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                          <span>{item}</span>
+                        <li key={idx}>
+                          <label className="flex items-start gap-2.5 cursor-pointer select-none">
+                            <input
+                              type="checkbox"
+                              checked={Boolean(checkedDocs[idx])}
+                              onChange={(e) =>
+                                setCheckedDocs((p) => ({
+                                  ...p,
+                                  [idx]: e.target.checked,
+                                }))
+                              }
+                              className="mt-1 h-4 w-4 rounded border-slate-300 text-emerald-700 focus:ring-emerald-600"
+                            />
+                            <span
+                              className={
+                                checkedDocs[idx]
+                                  ? "line-through text-slate-400"
+                                  : ""
+                              }
+                            >
+                              {item}
+                            </span>
+                          </label>
                         </li>
                       ))}
                     </ul>
+
+                    <button
+                      type="button"
+                      onClick={handleWhatsAppShare}
+                      className="w-full mt-2 inline-flex items-center justify-center gap-2 py-2.5 px-3.5 rounded-xl bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-500"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      Send Checklist to WhatsApp
+                    </button>
                   </div>
 
+                  {/* Before You Visit + Live Readiness Meter */}
                   {generatedLetter.civicGuidance && (
                     <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-5 space-y-3 text-xs">
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-bold text-emerald-950 text-sm">
                           Before You Visit
                         </span>
-                        {generatedLetter.readiness && (
-                          <span className="px-2.5 py-0.5 rounded-full font-bold bg-emerald-700 text-white">
-                            {generatedLetter.readiness.score}% ·{" "}
-                            {generatedLetter.readiness.label}
-                          </span>
-                        )}
+                        <span className="px-2.5 py-0.5 rounded-full font-bold bg-emerald-700 text-white">
+                          {liveReadinessScore}% Ready
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-emerald-200 overflow-hidden">
+                        <div
+                          className="h-full bg-emerald-700 transition-all duration-300"
+                          style={{ width: `${liveReadinessScore}%` }}
+                        />
                       </div>
                       <div className="space-y-1.5 text-slate-700">
                         <div>
@@ -1084,7 +1425,9 @@ export default function HomePage() {
                   </div>
                   <div className="p-3 rounded-xl bg-slate-50">
                     <div className="text-xs text-slate-500">Division / Area</div>
-                    <div className="font-semibold">{generatedLetter.gnDivision}</div>
+                    <div className="font-semibold">
+                      {generatedLetter.gnDivision || fields.targetOffice || "—"}
+                    </div>
                   </div>
                 </div>
 
