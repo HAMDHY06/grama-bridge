@@ -1,6 +1,6 @@
 import { GoogleGenAI } from "@google/genai";
 
-export const GEMINI_MODEL = "gemini-3.8-flash";
+export const GEMINI_MODEL = "gemini-3.5-flash-lite";
 
 export function getGeminiClient(apiKeyOverride?: string): GoogleGenAI {
   const apiKey = (apiKeyOverride || process.env.GEMINI_API_KEY || "").trim();
@@ -11,6 +11,6 @@ export function getGeminiClient(apiKeyOverride?: string): GoogleGenAI {
   }
   return new GoogleGenAI({
     apiKey,
-    httpOptions: { apiVersion: "v1beta" },
+    httpOptions: { apiVersion: "v1beta", timeout: 25000 },
   });
 }
