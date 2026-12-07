@@ -675,29 +675,23 @@ export default function HomePage() {
 
       <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-5 sm:py-7 space-y-5 sm:space-y-6">
         {/* Hero + Stepper */}
-        <section className="no-print rounded-2xl bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-700 text-white p-5 sm:p-6 shadow-md space-y-4">
+        <section className="no-print rounded-3xl bg-gradient-to-br from-emerald-800 via-emerald-700 to-teal-700 text-white p-5 sm:p-7 shadow-md space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="space-y-2 max-w-2xl">
-              <p className="text-lg sm:text-2xl font-bold leading-snug">
+            <div className="space-y-1.5 max-w-2xl">
+              <p className="text-xl sm:text-2xl font-bold leading-snug">
                 {copy.tagline}
               </p>
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="inline-flex items-center gap-1.5 bg-white/15 px-2.5 py-1 rounded-full">
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  {copy.privacyBadge}
-                </span>
-                <span className="inline-flex items-center gap-1.5 bg-white/15 px-2.5 py-1 rounded-full">
-                  <FileCheck2 className="w-3.5 h-3.5" />
-                  AI Doc Cross-Check & Digital Signature
-                </span>
-              </div>
+              <p className="text-xs sm:text-sm text-emerald-100 flex items-center gap-1.5">
+                <ShieldCheck className="w-4 h-4 shrink-0" />
+                {copy.privacyBadge}
+              </p>
             </div>
 
             {activeWorkflow && (
               <button
                 type="button"
                 onClick={handleReset}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-emerald-900 font-semibold text-sm hover:bg-emerald-50 shadow-sm min-h-[44px]"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white text-emerald-900 font-bold text-sm hover:bg-emerald-50 shadow-sm min-h-[44px]"
               >
                 <RotateCcw className="w-4 h-4" />
                 {copy.resetBtn}
@@ -708,13 +702,13 @@ export default function HomePage() {
           {/* 3-Step Visual Progress Bar */}
           <div className="grid grid-cols-3 gap-2 pt-2 border-t border-white/15 text-xs sm:text-sm">
             {[
-              { num: 1, label: "1. Request" },
-              { num: 2, label: "2. Quick Check" },
-              { num: 3, label: "3. Ready Letter" },
+              { num: 1, label: "1. What you need" },
+              { num: 2, label: "2. Quick check" },
+              { num: 3, label: "3. Your letter" },
             ].map((s) => (
               <div
                 key={s.num}
-                className={`flex items-center justify-center sm:justify-start gap-2 px-3 py-2 rounded-xl transition ${
+                className={`flex items-center justify-center sm:justify-start gap-2 px-3 py-2.5 rounded-xl transition ${
                   currentStep === s.num
                     ? "bg-white text-emerald-900 font-bold shadow-sm"
                     : currentStep > s.num
@@ -858,7 +852,7 @@ export default function HomePage() {
                 type="button"
                 disabled={loading}
                 onClick={() => runIntake(inputText, false)}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-7 py-3.5 rounded-xl bg-slate-900 text-white font-semibold hover:bg-slate-800 disabled:opacity-60 min-h-[52px]"
+                className="w-full inline-flex items-center justify-center gap-2 px-7 py-4 rounded-2xl bg-emerald-700 text-white text-base font-bold hover:bg-emerald-800 disabled:opacity-60 min-h-[56px] shadow-sm"
               >
                 {loading ? (
                   <>
