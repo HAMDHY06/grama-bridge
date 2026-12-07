@@ -126,6 +126,9 @@ export default function HomePage() {
   const [fields, setFields] = useState<Record<string, string>>({});
   const [summary, setSummary] = useState("");
   const [nextQuestion, setNextQuestion] = useState("");
+  const [currentAskingField, setCurrentAskingField] = useState("");
+  const [validationFeedback, setValidationFeedback] = useState("");
+  const [lookingUpOffice, setLookingUpOffice] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
   const [noticeExplanation, setNoticeExplanation] =
     useState<NoticeExplanation | null>(null);
@@ -391,6 +394,8 @@ export default function HomePage() {
       setFields(data.fields || {});
       setSummary(data.transcriptionOrSummary || "");
       setNextQuestion(data.nextQuestion || "");
+      setCurrentAskingField(data.currentAskingField || "");
+      setValidationFeedback(data.validationFeedback || "");
       setIsComplete(Boolean(data.isComplete));
       if (data.noticeExplanation) {
         setNoticeExplanation(data.noticeExplanation);
@@ -445,6 +450,8 @@ export default function HomePage() {
     setFields({});
     setSummary("");
     setNextQuestion("");
+    setCurrentAskingField("");
+    setValidationFeedback("");
     setIsComplete(false);
     setNoticeExplanation(null);
     setCrossCheck(null);
@@ -969,6 +976,40 @@ export default function HomePage() {
                 <p className="text-base font-semibold text-slate-900">
                   {nextQuestion}
                 </p>
+                {validationFeedback && (
+                  <p className="text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                    {validationFeedback}
+                  </p>
+                )}
+                {(currentAskingField === "gnDivision" ||
+                  currentAskingField === "targetOffice") &&
+                  fields.address && (
+                    <div>
+                      <button
+                        type="button"
+                        disabled={lookingUpOffice}
+                        onClick={async () => {
+                          setLookingUpOffice(true);
+                          try {
+                            await runIntake(
+                              `I don't know my division/secretariat, please check Google for my address: ${fields.address}`,
+                              true
+                            );
+                          } finally {
+                            setLookingUpOffice(false);
+                          }
+                        }}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-emerald-300 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-60"
+                      >
+                        {lookingUpOffice ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <MapPin className="w-3.5 h-3.5" />
+                        )}
+                        Don&apos;t know? Auto-find from my address (Google Search)
+                      </button>
+                    </div>
+                  )}
                 <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     type="text"

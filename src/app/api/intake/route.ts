@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { lookupSriLankanOffice } from "@/lib/officeLookup";
 import { GEMINI_MODEL, getGeminiClient } from "@/lib/gemini";
 import { isValidSriLankanNic, maskPiiText, normalizeNic } from "@/lib/nic";
 import { SupportedLang, WORKFLOWS, WorkflowId } from "@/lib/workflows";
@@ -71,7 +72,17 @@ const INTAKE_SCHEMA = {
     nextQuestion: {
       type: "string",
       description:
-        "One polite, simple question in detectedLang asking for the next missing required field, or empty string if complete.",
+        "STRICTLY ONE single, polite question in detectedLang asking for ONLY ONE missing required field, or empty string if complete.",
+    },
+    needsOfficeLookup: {
+      type: "boolean",
+      description:
+        "True if the user said they don't know their division/secretariat or asked to check Google for it.",
+    },
+    validationFeedback: {
+      type: "string",
+      description:
+        "Short polite note in detectedLang if the user's latest answer seemed incomplete/invalid, else empty string.",
     },
   },
   required: [
@@ -117,8 +128,10 @@ Workflows & their required fields:
 
 Rules:
 - Extract any new field values from the user's text, voice audio, or uploaded image and merge mentally with currentFields (return only non-empty strings for known fields).
-- Respond STRICTLY in the selected UI language "${lang}" ("si" = Sinhala script, "ta" = Tamil script, "en" = English) for "transcriptionOrSummary" and "nextQuestion", even if the user typed in Singlish/Tanglish/English.
-- If any required fields for the detectedWorkflow are still missing, ask for ONLY ONE or TWO closely related missing items in a warm, simple, respectful question in "nextQuestion".
+- AI ANSWER CHECK: Verify that the user's latest answer makes sense for the field (e.g., a real name, a real address, a valid purpose). If an answer is vague or nonsensical (like "asdf" or "123"), do NOT accept it into extractedFields; instead set validationFeedback explaining gently what is needed.
+- OFFICE LOOKUP: If the user says they don't know their division / Divisional Secretariat or asks to "check Google", set needsOfficeLookup to true.
+- Respond STRICTLY in the selected UI language "${lang}" ("si" = Sinhala script, "ta" = Tamil script, "en" = English) for "transcriptionOrSummary", "validationFeedback", and "nextQuestion", even if the user typed in Singlish/Tanglish/English.
+- STRICT SINGLE-QUESTION RULE: NEVER ask for more than ONE field at a time! Pick ONLY the first missing field in order (fullName -> nicNumber -> address -> gnDivision/targetOffice -> remaining fields) and ask ONE short, friendly question about THAT ONE field only.
 - If all required fields are present (or it is notice_explainer), set "nextQuestion" to "".`;
 
     type IntakeContentPart =
@@ -181,9 +194,37 @@ Rules:
     }
 
     const workflowDef = WORKFLOWS[workflowId];
+
+    // If user didn't know their division/secretariat & we have an address, look it up via Google Search!
+    let officeLookupSummary = "";
+    if (
+      parsed.needsOfficeLookup &&
+      mergedFields.address &&
+      (!mergedFields.gnDivision || !mergedFields.targetOffice)
+    ) {
+      try {
+        const found = await lookupSriLankanOffice(mergedFields.address, lang);
+        const resolved = [found.divisionalSecretariat, found.district]
+          .filter(Boolean)
+          .join(", ");
+        if (resolved) {
+          if (workflowId === "custom_public_office") {
+            mergedFields.targetOffice = resolved;
+          } else {
+            mergedFields.gnDivision = resolved;
+          }
+          officeLookupSummary = found.summary || `Found: ${resolved}`;
+        }
+      } catch {
+        // continue gracefully if search fails
+      }
+    }
+
     const missingFields = workflowDef.fields
       .filter((f) => f.required && !mergedFields[f.key]?.trim())
       .map((f) => f.key);
+
+    const currentAskingField = missingFields[0] || "";
 
     const nicValue = mergedFields.nicNumber || "";
     const nicInvalid =
@@ -199,6 +240,18 @@ Rules:
         ta: `"${nicValue}" என்ற NIC எண் சரியான வடிவத்தில் இல்லை (9 இலக்கங்கள் + V/X அல்லது 12 இலக்கங்கள்). தயவுசெய்து மீண்டும் சரிபார்க்கவும்.`,
       };
       nextQuestion = nicMessages[lang];
+    } else if (officeLookupSummary && missingFields.length > 0) {
+      const nextFieldObj = workflowDef.fields.find(
+        (f) => f.key === missingFields[0]
+      );
+      if (nextFieldObj) {
+        const askMap: Record<SupportedLang, string> = {
+          en: `${officeLookupSummary} Next, what is your ${nextFieldObj.label.en}?`,
+          si: `${officeLookupSummary} ඊළඟට, කරුණාකර ඔබේ ${nextFieldObj.label.si} සඳහන් කරන්න.`,
+          ta: `${officeLookupSummary} அடுத்து, உங்கள் ${nextFieldObj.label.ta} என்ன?`,
+        };
+        nextQuestion = askMap[lang];
+      }
     }
 
     const isComplete =
@@ -215,9 +268,12 @@ Rules:
     return NextResponse.json({
       workflowId,
       detectedLang: parsed.detectedLang || lang,
-      transcriptionOrSummary: parsed.transcriptionOrSummary || "",
+      transcriptionOrSummary:
+        officeLookupSummary || parsed.transcriptionOrSummary || "",
+      validationFeedback: parsed.validationFeedback || "",
       fields: mergedFields,
       missingFields,
+      currentAskingField,
       nicInvalid,
       nextQuestion: isComplete ? "" : nextQuestion,
       isComplete,
