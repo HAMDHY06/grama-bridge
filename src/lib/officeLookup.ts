@@ -1,4 +1,4 @@
-import { GEMINI_MODEL, getGeminiClient } from "@/lib/gemini";
+import { createInteractionWithFallback, getGeminiClient } from "@/lib/gemini";
 import { SupportedLang } from "@/lib/workflows";
 
 export async function lookupSriLankanOffice(
@@ -23,11 +23,9 @@ Reply ONLY with valid JSON (no markdown fences) in this exact format:
   "summary": "1 short helpful sentence in language '${lang}' explaining which office serves this address"
 }`;
 
-  const interaction = await client.interactions.create({
-    model: GEMINI_MODEL,
+  const interaction = await createInteractionWithFallback(client, {
     input: prompt,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    tools: [{ type: "google_search" }] as any,
+    tools: [{ type: "google_search" }],
     store: false,
   });
 

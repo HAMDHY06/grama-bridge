@@ -3,7 +3,7 @@ import {
   CIVIC_KNOWLEDGE,
   computeReadinessScore,
 } from "@/lib/civicKnowledge";
-import { GEMINI_MODEL, getGeminiClient } from "@/lib/gemini";
+import { createInteractionWithFallback, getGeminiClient } from "@/lib/gemini";
 import { decodeSriLankanNic, maskNic } from "@/lib/nic";
 import { SupportedLang, WORKFLOWS, WorkflowId } from "@/lib/workflows";
 
@@ -99,8 +99,7 @@ Requirements:
 3. Do NOT invent facts or document numbers that are not in Citizen Details.
 4. Also generate a concise 3-4 bullet "officerSummary" (in English/bilingual-friendly clarity) so any public officer or clerk can review the request in 5 seconds.`;
 
-    const interaction = await client.interactions.create({
-      model: GEMINI_MODEL,
+    const interaction = await createInteractionWithFallback(client, {
       input: prompt,
       response_format: {
         type: "text",

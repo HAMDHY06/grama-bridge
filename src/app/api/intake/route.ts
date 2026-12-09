@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { lookupSriLankanOffice } from "@/lib/officeLookup";
-import { GEMINI_MODEL, getGeminiClient } from "@/lib/gemini";
+import { createInteractionWithFallback, getGeminiClient } from "@/lib/gemini";
 import { isValidSriLankanNic, maskPiiText, normalizeNic } from "@/lib/nic";
 import { SupportedLang, WORKFLOWS, WorkflowId } from "@/lib/workflows";
 
@@ -164,10 +164,8 @@ Rules:
       });
     }
 
-    const interaction = await client.interactions.create({
-      model: GEMINI_MODEL,
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      input: inputParts as any,
+    const interaction = await createInteractionWithFallback(client, {
+      input: inputParts,
       response_format: {
         type: "text",
         mime_type: "application/json",

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GEMINI_MODEL, getGeminiClient } from "@/lib/gemini";
+import { createInteractionWithFallback, getGeminiClient } from "@/lib/gemini";
 import { SupportedLang } from "@/lib/workflows";
 
 interface CrossCheckBody {
@@ -70,8 +70,7 @@ Tasks:
 4. Set status to "matched" if consistent, or "mismatch_flagged" if there is a clear discrepancy or the document is unreadable/unrelated.
 5. Write summaryNote and findings in language "${lang}".`;
 
-    const interaction = await client.interactions.create({
-      model: GEMINI_MODEL,
+    const interaction = await createInteractionWithFallback(client, {
       input: [
         { type: "text", text: prompt },
         {
@@ -79,8 +78,7 @@ Tasks:
           data: body.imageBase64,
           mime_type: body.imageMimeType,
         },
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      ] as any,
+      ],
       response_format: {
         type: "text",
         mime_type: "application/json",
